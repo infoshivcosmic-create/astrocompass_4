@@ -58,18 +58,6 @@
   }
 }
 
-.my-point {
-  width: 20px;
-  height: 20px;
-  background: red;
-  border-radius: 50%;
-  position: absolute;
-  top: 10px;
-  left: 50%;
-  transform: translateX(-50%);
-  transition: opacity 0.3s;
-}
-
 @layer base {
   * {
     @apply border-border;

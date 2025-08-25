@@ -105,7 +105,7 @@ export default function TrueNorthPage() {
 
   const handleOrientation = useCallback((event: DeviceOrientationEvent) => {
     let rawHeading: number | null = null;
-
+  
     // iOS
     const webkitCompassHeading = (event as any).webkitCompassHeading;
     if (typeof webkitCompassHeading !== 'undefined') {
@@ -113,37 +113,38 @@ export default function TrueNorthPage() {
     } 
     // Android & other modern browsers
     else if (event.alpha !== null) {
-      // The alpha value is the direction the device is pointed in degrees, where 0 is North.
-      // We use absolute orientation to avoid issues with device tilting.
-      rawHeading = event.absolute ? event.alpha : null;
-      if (rawHeading === null) {
-        // Fallback for devices that don't support absolute orientation
+      // Prioritize absolute orientation
+      const absolute = (event as any).absolute;
+      if (absolute === true || 'ondeviceorientationabsolute' in window) {
+        rawHeading = event.alpha;
+      } else {
+        // Fallback for devices without absolute orientation, though this can be less reliable
         rawHeading = event.alpha;
       }
     }
-
+  
     if (rawHeading !== null) {
-      const currentHeading = Math.round(rawHeading);
-
-      // Only update if the heading has changed to a new whole degree
-      if (lastHeadingRef.current !== currentHeading) {
-        setHeading(currentHeading);
-        
-        const lastHeading = lastHeadingRef.current ?? currentHeading;
-        let diff = currentHeading - lastHeading;
-
+      // Normalize to a consistent 0-360 range
+      const currentHeading = 360 - rawHeading;
+      const roundedHeading = Math.round(currentHeading) % 360;
+  
+      if (lastHeadingRef.current !== roundedHeading) {
+        setHeading(roundedHeading);
+  
+        const lastHeading = lastHeadingRef.current ?? roundedHeading;
+        let diff = roundedHeading - lastHeading;
+  
         // Find the shortest path for rotation
         if (diff > 180) {
           diff -= 360; // shortest path is counter-clockwise
         } else if (diff < -180) {
           diff += 360; // shortest path is clockwise
         }
-
+  
         const newRotation = rotationRef.current + diff;
         rotationRef.current = newRotation;
-        lastHeadingRef.current = currentHeading;
-        
-        // We set the state that will be passed to the component for CSS rotation
+        lastHeadingRef.current = roundedHeading;
+  
         setRotation(newRotation);
       }
     }
@@ -157,10 +158,10 @@ export default function TrueNorthPage() {
         if (permission === 'granted') {
           setPermissionState('granted');
           // Prefer 'deviceorientationabsolute' for more accurate readings on supported devices
-          if ('ondeviceorientationabsolute' in (window as Window)) {
-            (window as Window).addEventListener('deviceorientationabsolute', handleOrientation, true);
+          if ('ondeviceorientationabsolute' in window) {
+            window.addEventListener('deviceorientationabsolute', handleOrientation, true);
           } else {
-            (window as Window).addEventListener('deviceorientation', handleOrientation, true);
+            window.addEventListener('deviceorientation', handleOrientation, true);
           }
         } else {
           setPermissionState('denied');
@@ -171,10 +172,10 @@ export default function TrueNorthPage() {
     } else {
       // For browsers that don't require permission (like Android Chrome)
       setPermissionState('granted');
-      if ('ondeviceorientationabsolute' in (window as Window)) {
-        (window as Window).addEventListener('deviceorientationabsolute', handleOrientation, true);
+      if ('ondeviceorientationabsolute' in window) {
+        window.addEventListener('deviceorientationabsolute', handleOrientation, true);
       } else {
-        (window as Window).addEventListener('deviceorientation', handleOrientation, true);
+        window.addEventListener('deviceorientation', handleOrientation, true);
       }
     }
   };
@@ -238,11 +239,10 @@ export default function TrueNorthPage() {
             <div className="relative flex items-center justify-center">
               <CompassComponent
                 heading={heading}
+                rotation={rotation}
                 themeIndex={currentThemeIndex}
                 onThemeChange={handleThemeChange}
               />
-              <div className="my-point" style={{ transform: `rotate(${pointDegree}deg) translateX(-50%)` }} />
-              <div className="my-point" style={{ transform: `rotate(${pointDegree}deg) translateX(-50%)` }} />
             </div>
 
             <VastuCard info={vastuInfo} isLoading={isLoadingVastu} />
